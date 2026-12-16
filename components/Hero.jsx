@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { PROJECTS, SITE, img } from "@/lib/data";
 import { pad, useSlider } from "@/hooks/useSlider";
 import { useAutoplay } from "@/hooks/useAutoplay";
@@ -9,6 +10,8 @@ export default function Hero() {
   const { playing, canAutoplay, toggle } = useAutoplay();
   const s = useSlider({ count: PROJECTS.length, auto: 6500, playing });
   const p = PROJECTS[s.index];
+  // Les images voisines attendent que la première soit affichée, pour ne pas la ralentir.
+  const [firstLoaded, setFirstLoaded] = useState(false);
 
   return (
     <section className="hero hh" id="hero" aria-label="Ouverture">
@@ -26,12 +29,15 @@ export default function Hero() {
             className={`frame real hh-slide${i === s.index ? " active" : ""}`}
             aria-hidden={i === s.index ? undefined : true}
           >
-            {(i === 0 || s.isNear(i)) && (
+            {(i === 0 || (firstLoaded && s.isNear(i))) && (
               <Photo
                 src={img(pr.slug, pr.main)}
-                sizes="100vw"
+                // en portrait, la photo remplit la hauteur : elle est affichée bien plus large que l'écran
+                sizes="(orientation: portrait) 70vh, 100vw"
                 preload={i === 0}
                 loading={i === 0 ? "eager" : undefined}
+                onLoad={i === 0 ? () => setFirstLoaded(true) : undefined}
+                onError={i === 0 ? () => setFirstLoaded(true) : undefined}
                 alt={i === s.index ? `${pr.title}, ${pr.loc}` : ""}
               />
             )}
@@ -42,7 +48,7 @@ export default function Hero() {
       <div className="hh-in">
         <div className="hh-cap">
           <h1 className="hh-over">
-            <span>{SITE.tagline}</span>
+            <span><span className="sr-only">{SITE.name} — </span>{SITE.tagline}</span>{" "}
             <span>{SITE.city}</span>
           </h1>
           <div className="hh-proj" key={p.key}>

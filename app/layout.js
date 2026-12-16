@@ -1,6 +1,6 @@
 import "./globals.css";
 import { Fraunces, Inter } from "next/font/google";
-import { SITE } from "@/lib/data";
+import { SITE, whatsappUrl } from "@/lib/data";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -15,31 +15,35 @@ const inter = Inter({
   display: "swap",
 });
 
+const shareTitle = `${SITE.name} — Architecture, urbanisme & ingénierie`;
 
 export const metadata = {
-  metadataBase: new URL("https://ataiau.com"),
-  alternates: {
-    canonical: "/",
-  },
-  title: { default: `${SITE.name} — Architecture, urbanisme & ingénierie à Niamey`, template: `%s | ${SITE.name}` },
+  metadataBase: new URL(SITE.url),
+  title: { default: `${shareTitle} à Niamey`, template: `%s | ${SITE.name}` },
   description: SITE.description,
   openGraph: {
-    title: `${SITE.name} — Architecture, urbanisme & ingénierie`,
+    title: shareTitle,
     description: SITE.description,
+    url: "/",
+    siteName: SITE.name,
     locale: "fr_FR",
     type: "website",
-    images: [{ url: "/og.jpg", width: 1200, height: 630 }],
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Vue aérienne du projet BCEAO de Tahoua" }],
   },
+  twitter: { card: "summary_large_image" },
 };
 
-// Données structurées (référencement local) : nom, téléphones, e-mail et adresse viennent de SITE.contact.
+// Données structurées (référencement local) : nom, téléphones, e-mail et adresse viennent de SITE.
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "ProfessionalService",
+  "@id": `${SITE.url}/#organization`,
   name: SITE.name,
   alternateName: SITE.fullName,
   description: SITE.description,
-  ...(process.env.NEXT_PUBLIC_SITE_URL ? { url: process.env.NEXT_PUBLIC_SITE_URL } : {}),
+  url: SITE.url,
+  logo: `${SITE.url}/logo/ataia.png`,
+  image: `${SITE.url}/og.jpg`,
   telephone: SITE.contact.phones.map((p) => p.tel),
   email: SITE.contact.email,
   address: {
@@ -48,6 +52,8 @@ const jsonLd = {
     addressLocality: "Niamey",
     addressCountry: "NE",
   },
+  areaServed: { "@type": "Country", name: "Niger" },
+  contactPoint: { "@type": "ContactPoint", contactType: "customer service", url: whatsappUrl(), availableLanguage: "fr" },
 };
 
 export const viewport = {
@@ -55,11 +61,12 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   colorScheme: "dark",
+  themeColor: "#20201D",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="fr" className={`${fraunces.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang="fr" className={`${fraunces.variable} ${inter.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

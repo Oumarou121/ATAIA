@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { pad } from "@/hooks/useSlider";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import Photo from "./Photo";
@@ -20,26 +20,13 @@ export function LightboxProvider({ children }) {
   const overlay = useRef(null);
   const dragX = useRef(null);
 
-  // `group` : liste explicite d'images (ex. les photos d'une villa). Sinon on
-  // parcourt les images visibles de la page, sans les doublons ni celles
-  // d'un onglet masqué.
-  const open = useCallback((el, group) => {
-    let list;
-    let start = 0;
-    if (group?.length) {
-      list = group;
-    } else {
-      const seen = new Set();
-      list = [];
-      document.querySelectorAll("[data-zoom]").forEach((n) => {
-        if (n.closest("[hidden]") || seen.has(n.dataset.src)) return;
-        seen.add(n.dataset.src);
-        list.push({ src: n.dataset.src, cap: n.dataset.cap || "" });
-      });
-      start = Math.max(0, list.findIndex((it) => it.src === el.dataset.src));
-    }
+  const open = useCallback((el) => {
+    const list = Array.from(document.querySelectorAll("[data-zoom]"), (n) => ({
+      src: n.dataset.src,
+      cap: n.dataset.cap || "",
+    }));
     setItems(list);
-    setIdx(start);
+    setIdx(Math.max(0, list.findIndex((it) => it.src === el.dataset.src)));
     trigger.current = el;
     setIsOpen(true);
   }, []);
@@ -54,8 +41,10 @@ export function LightboxProvider({ children }) {
   );
 
   useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    if (isOpen) closeBtn.current?.focus();
+    if (!isOpen) return;
+    document.body.style.overflow = "hidden";
+    closeBtn.current?.focus();
+    return () => { document.body.style.overflow = ""; };
   }, [isOpen]);
 
   useEffect(() => {
@@ -73,12 +62,13 @@ export function LightboxProvider({ children }) {
 
   useFocusTrap(overlay, isOpen);
 
+  const ctx = useMemo(() => ({ open }), [open]);
   const cur = items[idx];
   const many = items.length > 1;
   const at = (d) => items[(idx + d + items.length) % items.length];
 
   return (
-    <LightboxCtx.Provider value={{ open }}>
+    <LightboxCtx.Provider value={ctx}>
       {children}
       <div
         ref={overlay}
@@ -173,25 +163,23 @@ function LbImage({ src, cap }) {
 }
 
 /** Image cliquable qui s'ouvre dans la visionneuse. */
-export function Zoomable({ src, cap, group, sizes, loading, position, className = "", children, ...rest }) {
+export function Zoomable({ src, cap, sizes, position }) {
   const { open } = useLightbox();
   return (
     <div
-      className={`frame real zoomable ${className}`.replace(/\s+/g, " ").trim()}
-      data-zoom={group ? undefined : "true"}
+      className="frame real zoomable"
+      data-zoom="true"
       data-src={src}
       data-cap={cap}
       tabIndex={0}
       role="button"
       aria-label={cap ? `Agrandir : ${cap}` : "Agrandir l'image"}
-      onClick={(e) => open(e.currentTarget, group)}
+      onClick={(e) => open(e.currentTarget)}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e.currentTarget, group); }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e.currentTarget); }
       }}
-      {...rest}
     >
-      <Photo src={src} alt={cap || ""} sizes={sizes} loading={loading} position={position} />
-      {children}
+      <Photo src={src} alt={cap || ""} sizes={sizes} position={position} />
     </div>
   );
 }

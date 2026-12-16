@@ -8,3 +8,6 @@ out
 .vercel
 .env
 originals/
+
+# tailles réduites des photos, générées au build
+public/variants/

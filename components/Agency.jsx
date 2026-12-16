@@ -3,11 +3,11 @@ import { AGENCY, SITE, img } from "@/lib/data";
 import { Zoomable } from "./Lightbox";
 import Reveal from "./Reveal";
 
-function Fig({ n, className, sizes, aspect }) {
+function Fig({ n, className, sizes }) {
   const p = AGENCY.photos[n];
   return (
     <Reveal as="figure" className={`ag-fig ${className}`}>
-      <div className="ag-ph" style={aspect ? { aspectRatio: aspect } : undefined}>
+      <div className="ag-ph">
         <Zoomable src={img(p.slug, p.i)} sizes={sizes} cap={p.cap} position={p.pos} />
       </div>
       <figcaption><b>{String(n + 1).padStart(2, "0")}</b> {p.cap}</figcaption>
@@ -23,7 +23,7 @@ export default function Agency() {
           <h2>{AGENCY.title}</h2>
           <p className="ag-full">{SITE.fullName}</p>
           <p className="ag-doms">{AGENCY.domains}</p>
-          <p style={{ fontSize: "14.5px", color: "var(--sub)", lineHeight: 1.65, maxWidth: "42ch" }}>{AGENCY.text}</p>
+          <p className="ag-desc">{AGENCY.text}</p>
         </Reveal>
         <Fig n={0} className="ag-a" sizes="(max-width: 900px) 100vw, 40vw" />
       </div>

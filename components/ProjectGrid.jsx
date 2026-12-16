@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PLANS, PROJECTS, RESIDENCES, VILLAS, img, planFacts, planSub, planTitle, projectViews } from "@/lib/data";
 import Photo from "./Photo";
 import ProjectDialog from "./ProjectDialog";
@@ -11,11 +11,13 @@ const views = (n) => `${n} vue${n > 1 ? "s" : ""}`;
 /**
  * Toutes les réalisations sous forme de cartes : les 6 projets, puis chaque villa et chaque résidence, puis les plans
  * d'urbanisme (PUR et SDAU). Un clic ouvre la fiche (ProjectDialog) : toutes les images et les informations disponibles.
- * Un lien #project-01 (ex. bouton du hero) ouvre directement la fiche du projet. Données : PROJECTS, VILLAS, RESIDENCES, PLANS.
+ * Chaque fiche a son adresse (#project-01, #villa-1, #sdau-0…) : on peut partager le lien, et le bouton Retour ferme la fiche.
+ * Données : PROJECTS, VILLAS, RESIDENCES, PLANS.
  */
 const villaItem = (g, type, chip) => ({
   type,
   id: g.slug,
+  hash: g.slug,
   title: g.name,
   chip,
   sub: views(g.n),
@@ -54,6 +56,7 @@ const ITEMS = [
   ...PLANS.map((p) => ({
     type: "urbanisme",
     id: `${p.slug}-${p.i}`,
+    hash: `${p.slug}-${p.i}`,
     title: planTitle(p),
     chip: p.kind,
     sub: planSub(p),
@@ -81,6 +84,15 @@ const FILTERS = [
   { key: "urbanisme", label: "Urbanisme" },
 ];
 const countOf = (k) => (k === "all" ? ITEMS.length : ITEMS.filter((it) => it.type === k).length);
+
+// La fiche ouverte est celle désignée par l'adresse de la page (#project-01…).
+const itemFor = (hash) => (hash ? ITEMS.find((it) => `#${it.hash}` === hash) : undefined);
+const subscribeHash = (cb) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+const getHash = () => location.hash;
+const getServerHash = () => "";
 
 const SIZES = "(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw";
 
@@ -110,34 +122,41 @@ function Card({ it, n, onOpen }) {
 
 export default function ProjectGrid() {
   const [filter, setFilter] = useState("all");
-  const [current, setCurrent] = useState(null);
-  const trigger = useRef(null);
+  const hash = useSyncExternalStore(subscribeHash, getHash, getServerHash);
+  const current = itemFor(hash);
+  const trigger = useRef(null); // élément à refocaliser à la fermeture
+  const canGoBack = useRef(false); // fiche ouverte depuis la page : « Fermer » équivaut au bouton Retour
 
   const onOpen = useCallback((it, el) => {
     trigger.current = el;
-    setCurrent(it);
-    if (it.hash) history.replaceState(null, "", `#${it.hash}`);
+    location.hash = it.hash;
   }, []);
 
   const onClose = useCallback(() => {
-    setCurrent(null);
-    if (location.hash.startsWith("#project-")) history.replaceState(null, "", "#projects");
-    trigger.current?.focus?.();
+    if (canGoBack.current) history.back();
+    else location.replace("#projects"); // arrivée par un lien direct : on reste sur le site
   }, []);
 
-  // lien direct #project-01 : ouvre la fiche du projet
   useEffect(() => {
-    const sync = () => {
-      const it = ITEMS.find((x) => x.hash && `#${x.hash}` === location.hash);
-      if (it) {
-        trigger.current = null;
-        setCurrent(it);
-      }
+    const onHashChange = () => {
+      if (itemFor(location.hash)) canGoBack.current = true;
     };
-    sync();
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
+    // Lien vers une fiche ailleurs dans la page (bouton « Voir le projet » du hero)
+    const onClick = (e) => {
+      const link = e.target.closest?.('a[href^="#"]');
+      if (link && itemFor(link.hash)) trigger.current = link;
+    };
+    window.addEventListener("hashchange", onHashChange);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
+
+  useEffect(() => {
+    if (current) return () => trigger.current?.focus({ preventScroll: true });
+  }, [current]);
 
   const list = filter === "all" ? ITEMS : ITEMS.filter((it) => it.type === filter);
 

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { SITE } from "@/lib/data";
+import { NAV_LINKS, SITE } from "@/lib/data";
 import Reveal from "./Reveal";
 
 export default function Footer() {
@@ -8,7 +8,7 @@ export default function Footer() {
       <div className="foot-row">
         <div>
           <div className="foot-brand">
-            <Image className="brand-logo" src="/logo/ataia.png" alt={SITE.name} width={64} height={64} />
+            <Image className="brand-logo" src="/logo/ataia.webp" alt={SITE.name} width={64} height={64} unoptimized />
           </div>
           <div className="foot-full">{SITE.fullName}</div>
           <div>{SITE.tagline}</div>
@@ -32,10 +32,11 @@ export default function Footer() {
             </a>
           </span>
         </address>
-        <div className="foot-social">
-          <a href="#">Instagram</a>
-          <a href="#">LinkedIn</a>
-        </div>
+        <nav className="foot-nav" aria-label="Navigation du pied de page">
+          {NAV_LINKS.map((l) => (
+            <a key={l.href} href={l.href}>{l.label}</a>
+          ))}
+        </nav>
       </div>
       <div className="foot-copy">© {new Date().getFullYear()} {SITE.name} — {SITE.city}</div>
     </Reveal>
