@@ -13,18 +13,23 @@ export default function Contact() {
     const form = e.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     setStatus({ state: "sending", msg: "" });
+    let res;
     try {
-      const res = await fetch("/api/contact", {
+      res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Échec de l'envoi");
+    } catch {
+      setStatus({ state: "error", msg: "Connexion impossible. Vérifiez votre réseau puis réessayez, ou écrivez-nous sur WhatsApp." });
+      return;
+    }
+    if (res.ok) {
       setStatus({ state: "ok", msg: "Merci, votre message a bien été envoyé." });
       form.reset();
-    } catch (err) {
-      setStatus({ state: "error", msg: err.message || "Une erreur est survenue." });
+    } else {
+      const { error } = await res.json().catch(() => ({}));
+      setStatus({ state: "error", msg: error || "L'envoi a échoué. Réessayez plus tard ou écrivez-nous directement." });
     }
   }
 
@@ -47,24 +52,21 @@ export default function Contact() {
           </div>
           <div>
             <label htmlFor="cf-name">Nom</label>
-            <input id="cf-name" name="name" type="text" required autoComplete="name" />
+            <input id="cf-name" name="name" type="text" required maxLength={120} autoComplete="name" />
           </div>
           <div>
             <label htmlFor="cf-email">Email</label>
-            <input id="cf-email" name="email" type="email" required autoComplete="email" />
+            <input id="cf-email" name="email" type="email" required maxLength={200} autoComplete="email" />
           </div>
           <div className="full">
             <label htmlFor="cf-msg">Message</label>
-            <textarea id="cf-msg" name="message" rows={3} required />
+            <textarea id="cf-msg" name="message" rows={4} required maxLength={5000} />
           </div>
           <button type="submit" disabled={status.state === "sending"}>
             {status.state === "sending" ? "Envoi…" : "Envoyer →"}
           </button>
-          {status.msg && (
-            <p role="status" style={{ gridColumn: "1 / -1", fontSize: "13px", color: status.state === "error" ? "#d98a7a" : "var(--sub)" }}>
-              {status.msg}
-            </p>
-          )}
+          {/* toujours présent : certains lecteurs d'écran ignorent une zone « status » créée en même temps que son texte */}
+          <p role="status" className={`cf-status${status.state === "error" ? " err" : ""}`}>{status.msg}</p>
         </form>
       </Reveal>
     </section>

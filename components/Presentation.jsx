@@ -25,7 +25,13 @@ export default function Presentation() {
     if (t === i) return;
     setDir(t > i ? 1 : -1);
     setI(t);
-    if (focus) tabs.current?.children[t]?.focus();
+    const bar = tabs.current;
+    const tab = bar?.children[t];
+    if (!tab) return;
+    if (focus) tab.focus({ preventScroll: true });
+    // Sur mobile la barre d'onglets défile : on garde l'onglet actif visible.
+    const offset = tab.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    bar.scrollBy({ left: offset - (bar.clientWidth - tab.offsetWidth) / 2 });
   }
 
   function onTabKey(e) {
@@ -86,7 +92,11 @@ export default function Presentation() {
       <div
         className="pres-stage"
         data-dir={dir}
-        onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+        onTouchStart={(e) => {
+          // L'organigramme défile lui-même horizontalement : y glisser ne doit pas changer de carte.
+          const ignore = e.touches.length > 1 || e.target.closest(".org-scroll");
+          touch.current = ignore ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }}
         onTouchEnd={onTouchEnd}
       >
         {cards.map((c, n) => (

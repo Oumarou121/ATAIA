@@ -1,17 +1,6 @@
-
 import type { MetadataRoute } from 'next'
-
-const BASE_URL = 'https://ataiau.com'
+import { SITE } from '@/lib/data'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date()
-
-  return [
-    {
-      url: BASE_URL,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 1,
-    },
-  ]
+  return [{ url: SITE.url, lastModified: new Date(), changeFrequency: 'weekly', priority: 1 }]
 }

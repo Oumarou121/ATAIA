@@ -42,7 +42,7 @@ export const ORG_TONES = [
 
 export default function OrgChart() {
   return (
-    <div className="org-scroll">
+    <div className="org-scroll" tabIndex={0} role="region" aria-label="Organigramme (défilement horizontal)">
       <svg className="org-svg" viewBox="0 0 1200 540" role="img" aria-labelledby="org-t org-d">
         <title id="org-t">Organigramme de la société</title>
         <desc id="org-d">
@@ -75,7 +75,7 @@ export default function OrgChart() {
         })}
       </svg>
 
-      <ul className="org-sr">
+      <ul className="sr-only">
         {LINKS.map(([a, b]) => (
           <li key={a + b}>
             {label(a)} en lien avec {label(b)}

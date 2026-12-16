@@ -6,6 +6,7 @@ import Photo from "./Photo";
 const pad2 = (n) => String(n).padStart(2, "0");
 const MIN_Z = 1;
 const MAX_Z = 5;
+const FIT = { s: 1, x: 0, y: 0 }; // image entière, centrée
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /**
@@ -23,14 +24,25 @@ export default function ProjectDialog({ item, onClose }) {
   const thumbs = useRef(null);
   const stage = useRef(null);
   // Zoom / déplacement : scale >= 1, (x, y) = décalage en px depuis le centre
-  const [view, setView] = useState({ s: 1, x: 0, y: 0 });
-  const viewRef = useRef(view);
-  viewRef.current = view;
+  const [view, setView] = useState(FIT);
+  const viewRef = useRef(FIT); // dernière valeur, lue par les gestes entre deux rendus
   const pointers = useRef(new Map());
   const gesture = useRef(null);
-  const moved = useRef(false);
 
-  const go = useCallback((d) => setIdx((i) => (images.length ? (i + d + images.length) % images.length : 0)), [images.length]);
+  const commit = useCallback((v) => {
+    viewRef.current = v;
+    setView(v);
+  }, []);
+  const resetZoom = useCallback(() => commit(FIT), [commit]);
+
+  // Chaque changement d'image repart d'une vue entière
+  const show = useCallback((i) => {
+    setIdx(i);
+    resetZoom();
+  }, [resetZoom]);
+  const go = useCallback((d) => {
+    if (many) show((idx + d + images.length) % images.length);
+  }, [many, idx, images.length, show]);
 
   useEffect(() => {
     if (!open) return;
@@ -47,11 +59,11 @@ export default function ProjectDialog({ item, onClose }) {
   const applyView = useCallback((s, x, y) => {
     const r = stage.current?.getBoundingClientRect();
     s = clamp(s, MIN_Z, MAX_Z);
-    if (!r || s === 1) return setView({ s, x: 0, y: 0 });
+    if (!r || s === 1) return commit(FIT);
     const mx = ((s - 1) * r.width) / 2;
     const my = ((s - 1) * r.height) / 2;
-    setView({ s, x: clamp(x, -mx, mx), y: clamp(y, -my, my) });
-  }, []);
+    commit({ s, x: clamp(x, -mx, mx), y: clamp(y, -my, my) });
+  }, [commit]);
 
   // Zoome en gardant fixe le point (px, py) sous le curseur / les doigts
   const zoomAt = useCallback((ns, px, py) => {
@@ -71,12 +83,7 @@ export default function ProjectDialog({ item, onClose }) {
     zoomAt(viewRef.current.s * factor, r.left + r.width / 2, r.top + r.height / 2);
   }, [zoomAt]);
 
-  const resetZoom = useCallback(() => setView({ s: 1, x: 0, y: 0 }), []);
-
-  // Repart d'une vue entière à chaque changement d'image
-  useEffect(() => { setView({ s: 1, x: 0, y: 0 }); }, [idx]);
-
-  // Molette : listener non passif pour empêcher le défilement de la page
+  // Molette et pincement : listeners non passifs pour empêcher le défilement de la page
   useEffect(() => {
     const el = stage.current;
     if (!open || !el) return;
@@ -85,15 +92,21 @@ export default function ProjectDialog({ item, onClose }) {
       const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022));
       zoomAt(viewRef.current.s * f, e.clientX, e.clientY);
     };
+    const onTouchMove = (e) => {
+      if (e.touches.length > 1 && e.cancelable) e.preventDefault();
+    };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchmove", onTouchMove);
+    };
   }, [open, zoomAt]);
 
   const onPointerDown = (e) => {
     if (e.target.closest("button")) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    moved.current = false;
     const pts = [...pointers.current.values()];
     if (pts.length === 2) {
       gesture.current = { type: "pinch", d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) };
@@ -115,12 +128,8 @@ export default function ProjectDialog({ item, onClose }) {
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (g.d > 0) zoomAt(s * (d / g.d), (a.x + b.x) / 2, (a.y + b.y) / 2);
       g.d = d;
-      moved.current = true;
     } else if (g.type === "drag" && s > 1) {
-      const dx = e.clientX - g.sx;
-      const dy = e.clientY - g.sy;
-      if (Math.abs(dx) + Math.abs(dy) > 3) moved.current = true;
-      applyView(s, g.ox + dx, g.oy + dy);
+      applyView(s, g.ox + e.clientX - g.sx, g.oy + e.clientY - g.sy);
     }
   };
 
@@ -162,7 +171,12 @@ export default function ProjectDialog({ item, onClose }) {
   }, [open, onClose, go, zoomBy, resetZoom]);
 
   useEffect(() => {
-    thumbs.current?.children[idx]?.scrollIntoView({ block: "nearest", inline: "center" });
+    // Défile la bande de vignettes seule (scrollIntoView ferait aussi défiler la fiche sur mobile)
+    const bar = thumbs.current;
+    const th = bar?.children[idx];
+    if (!th) return;
+    const offset = th.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    bar.scrollBy({ left: offset - (bar.clientWidth - th.offsetWidth) / 2 });
   }, [idx]);
 
   if (!open) return null;
@@ -215,7 +229,7 @@ export default function ProjectDialog({ item, onClose }) {
                   key={im.src}
                   type="button"
                   className={`pd-th${i === idx ? " on" : ""}`}
-                  onClick={() => setIdx(i)}
+                  onClick={() => show(i)}
                   aria-label={`Image ${i + 1} sur ${images.length} : ${im.cap}`}
                   aria-current={i === idx}
                 >
